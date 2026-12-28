@@ -5,6 +5,7 @@ import {
   isFirebaseConfigured,
   initFirebaseSync,
   syncWorksToFirebase,
+  deleteWorksFromFirebase,
 } from "../lib/firebaseSync";
 
 export function useWorks() {
@@ -53,11 +54,11 @@ export function useWorks() {
   const remove = useCallback((id: string) => {
     if (store.deleteWork(id)) {
       setWorks((prev) => prev.filter((w) => w.id !== id));
-      sync();
+      void deleteWorksFromFirebase([id]);
       return true;
     }
     return false;
-  }, [sync]);
+  }, []);
 
   const restore = useCallback((work: CreativeWork) => {
     store.restoreWork(work);
@@ -76,6 +77,8 @@ export function useWorks() {
   );
 
   const replaceAll = useCallback((newWorks: CreativeWork[]) => {
+    const kept = new Set(newWorks.map((w) => w.id));
+    void deleteWorksFromFirebase(store.getAllWorks().map((w) => w.id).filter((id) => !kept.has(id)));
     store.replaceAllWorks(newWorks);
     setWorks(newWorks);
     sync();

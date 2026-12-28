@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import type { CreativeWork, WorkType, SortOption, ViewMode } from "../types";
+import { useEffect, useRef, useState } from "react";
+import type { CreativeWork, WorkFilter, WorkType, SortOption, ViewMode } from "../types";
 import { useWorks } from "../hooks/useWorks";
 import { Header } from "../components/Header";
 import { WorkGrid } from "../components/WorkGrid";
@@ -12,21 +12,25 @@ import { Toast } from "../components/Toast";
 import { AboutSection } from "../components/AboutSection";
 import { CollectionModal } from "../components/CollectionModal";
 import { useCollections } from "../hooks/useCollections";
+import { ShareModal } from "../components/ShareModal";
+import { getAbout, saveAbout } from "../store/aboutStore";
+import { onSaveFailed } from "../store/storage";
 import { exportToJson, parseImportFile } from "../utils/exportImport";
+import type { Portfolio } from "../utils/portfolio";
+import { mergePortfolios } from "../utils/portfolio";
 
 export function Home() {
   const { works, add, addMany, update, remove, restore, replaceAll, reorder } = useWorks();
   const {
     collections,
+    replaceAll: replaceCollections,
     add: addCollection,
     update: updateCollection,
     remove: removeCollection,
     addWork: addWorkToCollection,
     removeWork: removeWorkFromCollection,
   } = useCollections();
-  const [filter, setFilter] = useState<
-    WorkType | "All" | "Featured" | `tag:${string}` | `collection:${string}`
-  >("All");
+  const [filter, setFilter] = useState<WorkFilter>("All");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortOption>("newest");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
@@ -34,16 +38,20 @@ export function Home() {
   const [editingWork, setEditingWork] = useState<CreativeWork | null>(null);
   const [detailWork, setDetailWork] = useState<CreativeWork | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [importWorks, setImportWorks] = useState<CreativeWork[] | null>(null);
+  const [importing, setImporting] = useState<Portfolio | null>(null);
+  const [sharing, setSharing] = useState<Portfolio | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  // The profile keeps its own state, so a new key reloads it after an import.
+  const [aboutKey, setAboutKey] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState<CreativeWork | null>(null);
   const [deletedForToast, setDeletedForToast] = useState<CreativeWork | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isPublicView] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.has("public") || params.has("share");
-  });
+
+  useEffect(() => onSaveFailed(() => setSaveFailed(true)), []);
+
+  const portfolio = (): Portfolio => ({ works, collections, about: getAbout() });
 
   const handleAddClick = () => {
     setEditingWork(null);
@@ -105,7 +113,7 @@ export function Home() {
   };
 
   const handleExport = () => {
-    exportToJson(works);
+    exportToJson(portfolio());
   };
 
   const handleImportClick = () => {
@@ -120,47 +128,42 @@ export function Home() {
     reader.onload = () => {
       const raw = typeof reader.result === "string" ? reader.result : "";
       const parsed = parseImportFile(raw);
-      if (Array.isArray(parsed)) {
-        setImportWorks(parsed);
-      } else {
-        alert(parsed.error);
-      }
+      if ("error" in parsed) setSuccessMessage(parsed.error);
+      else setImporting(parsed);
     };
     reader.readAsText(file);
   };
 
-  const handleImportMerge = (newWorks: CreativeWork[]) => {
-    addMany(newWorks.map(({ title, type, driveUrl, description, thumbnailUrl, links, featured, tags }) => ({
-      title,
-      type,
-      driveUrl,
-      description,
-      thumbnailUrl,
-      links,
-      featured,
-      tags,
-    })));
-    setImportWorks(null);
+  const applyPortfolio = (next: Portfolio) => {
+    replaceAll(next.works);
+    replaceCollections(next.collections);
+    saveAbout(next.about);
+    setAboutKey((k) => k + 1);
+    setImporting(null);
   };
 
-  const handleImportReplace = (newWorks: CreativeWork[]) => {
-    replaceAll(newWorks);
-    setImportWorks(null);
+  const handleImportMerge = (incoming: Portfolio) => {
+    const merged = mergePortfolios(portfolio(), incoming);
+    applyPortfolio(merged);
+    const skipped = incoming.works.length - merged.added;
+    setSuccessMessage(
+      `Added ${merged.added} ${merged.added === 1 ? "work" : "works"}` + (skipped ? `, ${skipped} already here` : "")
+    );
+  };
+
+  const handleImportReplace = (incoming: Portfolio) => {
+    applyPortfolio(incoming);
+    setSuccessMessage("Backup restored");
   };
 
   const handleLoadSeed = async () => {
     try {
-      const res = await fetch("/creative-works-seed.json");
-      const raw = await res.text();
-      const parsed = parseImportFile(raw);
-      if (Array.isArray(parsed)) {
-        handleImportMerge(parsed);
-        setSuccessMessage(`Added ${parsed.length} seed works`);
-      } else {
-        alert(parsed.error);
-      }
+      const res = await fetch(`${import.meta.env.BASE_URL}creative-works-seed.json`);
+      const parsed = parseImportFile(await res.text());
+      if ("error" in parsed) setSuccessMessage(parsed.error);
+      else handleImportMerge(parsed);
     } catch {
-      alert("Could not load seed works");
+      setSuccessMessage("Couldn’t load the starter list");
     }
   };
 
@@ -172,16 +175,16 @@ export function Home() {
       <main id="main-content" className="app" tabIndex={-1}>
       <Header
         worksCount={works.length}
-        isPublicView={isPublicView}
         onCollectionsClick={() => setCollectionsOpen(true)}
         onAddClick={handleAddClick}
         onBulkAddClick={() => setBulkOpen(true)}
         onExportClick={handleExport}
         onImportClick={handleImportClick}
         onLoadSeedClick={handleLoadSeed}
+        onShareClick={() => setSharing(portfolio())}
       />
 
-      <AboutSection isPublicView={isPublicView} />
+      <AboutSection key={aboutKey} />
 
       <input
         ref={fileInputRef}
@@ -195,7 +198,6 @@ export function Home() {
       <WorkGrid
         works={works}
         collections={collections}
-        isPublicView={isPublicView}
         filter={filter}
         onFilterChange={setFilter}
         search={search}
@@ -213,14 +215,12 @@ export function Home() {
       {detailWork && (
         <WorkDetailModal
           work={detailWork}
-          isPublicView={isPublicView}
           onClose={() => setDetailWork(null)}
           onEdit={(w) => {
             setDetailWork(null);
             setEditingWork(w);
             setFormOpen(true);
           }}
-          onOpenUrl={(url) => window.open(url, "_blank", "noopener,noreferrer")}
         />
       )}
 
@@ -257,19 +257,28 @@ export function Home() {
         />
       )}
 
-      {importWorks && (
+      {importing && (
         <ImportModal
-          works={importWorks}
+          portfolio={importing}
+          currentCount={works.length}
           onMerge={handleImportMerge}
           onReplace={handleImportReplace}
-          onCancel={() => setImportWorks(null)}
+          onCancel={() => setImporting(null)}
         />
+      )}
+
+      {sharing && <ShareModal portfolio={sharing} onClose={() => setSharing(null)} />}
+
+      {saveFailed && (
+        <p className="save-warning" role="alert">
+          This browser couldn’t save your last change. Use Export to keep a copy.
+        </p>
       )}
 
       {confirmDelete && (
         <ConfirmModal
           title="Delete work?"
-          message={`"${confirmDelete.title}" will be permanently removed. You can undo within 5 seconds.`}
+          message={`"${confirmDelete.title}" will be removed. You can undo for 5 seconds.`}
           confirmLabel="Delete"
           cancelLabel="Cancel"
           variant="danger"
@@ -291,7 +300,7 @@ export function Home() {
         <Toast
           message={successMessage}
           onDismiss={() => setSuccessMessage(null)}
-          durationMs={2000}
+          durationMs={3500}
         />
       )}
     </main>

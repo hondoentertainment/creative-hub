@@ -1,46 +1,38 @@
 # Creative Hub
 
-A personal hub to store and organize your creative works with links to Google Drive.
+One place to list your plays, stories, music, videos and sites, with a link to wherever each one lives. Live at [creative-hub-omega.vercel.app](https://creative-hub-omega.vercel.app).
 
-## Features
+## What it does
 
-- Add creative works with title, type, description, and Google Drive URL
-- **Bulk add** – paste a list (e.g. `Title | Type | Drive URL` or URLs, one per line)
-- **Export / Import** – backup to JSON or restore from a previous export
-- Filter by type (Writing, Music, Art, Video, Design, Other)
-- Edit and delete works
-- Data persists in your browser (LocalStorage)
-- Installable as a PWA
-- Responsive, accessible design
+- Add works one at a time or paste a list. Each can link to Google Drive, YouTube, your own site or any other web address, and a link can be added later. **Needs link** shows the ones still waiting.
+- Sort works into collections, tag them, star the best, search and set your own order.
+- **Share** makes a link to a read-only portfolio. The link itself carries a copy of the works and profile, so it opens in anyone's browser with no account.
+- **Export** saves works, collections and profile to a file. **Import** adds that file to what is here or replaces it. Adding skips works that are already listed.
+- **Load seed** adds the starter list in `public/creative-works-seed.json`. Those entries are titles only.
 
-## Run locally
+## Where things are kept
+
+Works are saved in the browser that added them. Clearing the browser's data deletes them, so export a backup now and then.
+
+A share link is a snapshot: later edits need a new link, and an old link keeps working for anyone who has it. The portfolio sits after the `#` in the address, which browsers do not send to the server. A long list makes a long link, and some chat apps cut those.
+
+### Optional Firebase copy
+
+Set `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` and `VITE_FIREBASE_APP_ID` to also store works in Firestore, using the rules in `firestore.rules`. Sign-in is anonymous, so each browser has its own copy. It does not move works between devices.
+
+## Run it
 
 ```bash
 npm install
-npm run dev
+npm run dev        # http://localhost:5173
+npm run lint
+npm test           # links, backups, sharing, ordering
+npx playwright install chromium
+npm run test:e2e   # the built app in a real browser
 ```
 
-Open [http://localhost:5173](http://localhost:5173).
+Set `CHROMIUM_PATH` to use a Chromium you already have.
 
-## Build
+## Deploy
 
-```bash
-npm run build
-```
-
-Output is in `dist/`. Serve with any static host or `npm run preview`.
-
-## Deploy to GitHub Pages
-
-1. Create a new GitHub repo named `creative-hub` (or update `base` in `vite.config.ts` to match your repo name).
-2. Push the code to GitHub.
-3. In the repo: **Settings → Pages → Source** → select **GitHub Actions**.
-4. Pushes to `main` will trigger deployment. The app will be available at `https://<username>.github.io/creative-hub/`.
-
-## Google Drive links
-
-Paste standard share URLs, e.g.:
-
-- `https://drive.google.com/file/d/...`
-- `https://drive.google.com/drive/folders/...`
-- `https://docs.google.com/...`
+Vercel serves the app from `/`. Pushing to `main` also publishes it to GitHub Pages at `/creative-hub/`. `vite.config.ts` picks the right base path for each.

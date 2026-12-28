@@ -1222,3 +1222,34 @@
     scroll-behavior: auto !important;
   }
 }
+
+.work-card-title-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.work-card-missing {
+  align-self: center;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+a.work-detail-btn {
+  text-decoration: none;
+}
+
+.save-warning {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 5;
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
+  background: #7f1d1d;
+  color: #fff;
+}

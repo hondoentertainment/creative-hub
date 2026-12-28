@@ -1,14 +1,15 @@
 import { useMemo } from "react";
-import type { CreativeWork, WorkType, SortOption, ViewMode } from "../types";
+import type { CreativeWork, WorkFilter, SortOption, ViewMode } from "../types";
 import type { Collection } from "../types";
 import { useDebounce } from "../hooks/useDebounce";
 import { WorkCard } from "./WorkCard";
 import { WORK_TYPES } from "../types";
+import { needsLink } from "../utils/links";
 
 interface WorkGridProps {
   works: CreativeWork[];
-  filter: WorkType | "All" | "Featured" | `tag:${string}` | `collection:${string}`;
-  onFilterChange: (filter: WorkType | "All" | "Featured" | `tag:${string}` | `collection:${string}`) => void;
+  filter: WorkFilter;
+  onFilterChange: (filter: WorkFilter) => void;
   collections?: Collection[];
   search: string;
   onSearchChange: (value: string) => void;
@@ -18,8 +19,8 @@ interface WorkGridProps {
   onViewModeChange: (value: ViewMode) => void;
   isPublicView?: boolean;
   onSelect: (work: CreativeWork) => void;
-  onEdit: (work: CreativeWork) => void;
-  onDelete: (work: CreativeWork) => void;
+  onEdit?: (work: CreativeWork) => void;
+  onDelete?: (work: CreativeWork) => void;
   onReorder?: (workIds: string[]) => void;
 }
 
@@ -71,6 +72,8 @@ export function WorkGrid({
         ? works
         : filter === "Featured"
           ? works.filter((w) => w.featured)
+          : filter === "Needs link"
+            ? works.filter(needsLink)
           : filter.startsWith("tag:")
             ? works.filter((w) => (w.tags ?? []).includes(filter.slice(5)))
             : filter.startsWith("collection:")
@@ -86,7 +89,8 @@ export function WorkGrid({
         (w) =>
           w.title.toLowerCase().includes(q) ||
           (w.description?.toLowerCase().includes(q) ?? false) ||
-          w.type.toLowerCase().includes(q)
+          w.type.toLowerCase().includes(q) ||
+          (w.tags ?? []).some((t) => t.toLowerCase().includes(q))
       );
     }
     return sortWorks(list, sort);
@@ -102,8 +106,9 @@ export function WorkGrid({
       (w.tags ?? []).forEach((t) => { byTag[t] = (byTag[t] ?? 0) + 1; });
     });
     const byCollection: Record<string, number> = {};
-    collections.forEach((c) => { byCollection[c.id] = c.workIds.length; });
-    return { all, byType, featured, byTag, byCollection };
+    collections.forEach((c) => { byCollection[c.id] = works.filter((w) => c.workIds.includes(w.id)).length; });
+    const unlinked = works.filter(needsLink).length;
+    return { all, byType, featured, unlinked, byTag, byCollection };
   }, [works, collections]);
 
   return (
@@ -113,7 +118,7 @@ export function WorkGrid({
       </div>
       <div className="work-toolbar">
         <div className="work-toolbar-top">
-          <p className="work-toolbar-title">Discover and manage your featured work</p>
+          <p className="work-toolbar-title">{isPublicView ? "Browse the works" : "Find and manage your works"}</p>
           <p className="work-toolbar-meta">{filteredSorted.length} shown · {works.length} total</p>
         </div>
         <div className="search-sort-row">
@@ -126,7 +131,7 @@ export function WorkGrid({
                 id="work-search"
                 type="search"
                 className={`search-input ${search.trim() ? "search-input-has-clear" : ""}`}
-                placeholder="Search by title, description, or type…"
+                placeholder="Search by title, description, type or tag…"
                 value={search}
                 onChange={(e) => onSearchChange(e.target.value)}
                 aria-label="Search works"
@@ -185,12 +190,14 @@ export function WorkGrid({
         <div className="filter-bar">
           <span className="filter-label">Filter:</span>
           <div className="filter-btns" role="group" aria-label="Work type filter">
-            {(["All", "Featured"] as const).map((t) => {
-              const count = t === "All" ? counts.all : counts.featured;
+            {(["All", "Featured", "Needs link"] as const).map((t) => {
+              const count = t === "All" ? counts.all : t === "Featured" ? counts.featured : counts.unlinked;
+              if (t === "Needs link" && ((isPublicView || !count) && filter !== t)) return null;
               return (
                 <button
                   key={t}
                   type="button"
+                  aria-pressed={filter === t}
                   className={`filter-btn ${filter === t ? "filter-btn-active" : ""}`}
                   onClick={() => onFilterChange(t)}
                 >
@@ -201,10 +208,12 @@ export function WorkGrid({
             })}
             {WORK_TYPES.map((t) => {
               const count = counts.byType[t] ?? 0;
+              if (isPublicView && !count) return null;
               return (
                 <button
                   key={t}
                   type="button"
+                  aria-pressed={filter === t}
                   className={`filter-btn ${filter === t ? "filter-btn-active" : ""}`}
                   onClick={() => onFilterChange(t)}
                 >
@@ -217,7 +226,8 @@ export function WorkGrid({
               <button
                 key={tag}
                 type="button"
-                className={`filter-btn ${filter === `tag:${tag}` ? "filter-btn-active" : ""}`}
+                aria-pressed={filter === `tag:${tag}`}
+                  className={`filter-btn ${filter === `tag:${tag}` ? "filter-btn-active" : ""}`}
                 onClick={() => onFilterChange(`tag:${tag}`)}
               >
                 #{tag}
@@ -228,7 +238,8 @@ export function WorkGrid({
               <button
                 key={c.id}
                 type="button"
-                className={`filter-btn ${filter === `collection:${c.id}` ? "filter-btn-active" : ""}`}
+                aria-pressed={filter === `collection:${c.id}`}
+                  className={`filter-btn ${filter === `collection:${c.id}` ? "filter-btn-active" : ""}`}
                 onClick={() => onFilterChange(`collection:${c.id}`)}
               >
                 {c.name}
@@ -261,11 +272,11 @@ export function WorkGrid({
         <div className="empty-state">
           <div className="empty-state-icon" aria-hidden="true" />
           <p className="empty-state-title">
-            {works.length === 0 ? "No creative works yet" : `No works match "${filter}"`}
+            {works.length === 0 ? "No creative works yet" : `No works match this filter`}
           </p>
           <p className="empty-state-desc">
             {works.length === 0
-              ? "Add your first work to get started—link it to Google Drive, Docs, or Sheets."
+              ? "Add your first work to get started. A link can wait."
               : "Try another filter or clear the filter to see all works."}
           </p>
           {works.length === 0 && (

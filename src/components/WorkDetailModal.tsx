@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import type { CreativeWork } from "../types";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+import { linkLabel } from "../utils/links";
 
 interface WorkDetailModalProps {
   work: CreativeWork;
   isPublicView?: boolean;
   onClose: () => void;
-  onEdit: (work: CreativeWork) => void;
-  onOpenUrl: (url: string) => void;
+  onEdit?: (work: CreativeWork) => void;
 }
 
 export function WorkDetailModal({
@@ -15,7 +15,6 @@ export function WorkDetailModal({
   isPublicView = false,
   onClose,
   onEdit,
-  onOpenUrl,
 }: WorkDetailModalProps) {
   useEffect(() => {
     const prevTitle = document.title;
@@ -45,9 +44,9 @@ export function WorkDetailModal({
   };
 
   const allLinks = [
-    { label: "Open in Drive", url: work.driveUrl },
+    ...(work.driveUrl ? [{ label: linkLabel(work.driveUrl), url: work.driveUrl }] : []),
     ...(work.links ?? []),
-  ].filter((l) => l.url?.trim());
+  ];
 
   const contentRef = useFocusTrap<HTMLDivElement>(true);
 
@@ -78,7 +77,7 @@ export function WorkDetailModal({
         {work.thumbnailUrl ? (
           <div
             className="work-detail-thumb"
-            style={{ backgroundImage: `url(${work.thumbnailUrl})` }}
+            style={{ backgroundImage: `url(${JSON.stringify(work.thumbnailUrl)})` }}
           />
         ) : (
           <div className="work-detail-thumb work-detail-thumb-placeholder">
@@ -93,14 +92,15 @@ export function WorkDetailModal({
         )}
         <div className="work-detail-actions">
           {allLinks.map((link, i) => (
-            <button
+            <a
               key={i}
-              type="button"
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
               className={`work-detail-btn ${i === 0 ? "work-detail-btn-primary" : "work-detail-btn-secondary"}`}
-              onClick={() => onOpenUrl(link.url)}
             >
               {link.label}
-            </button>
+            </a>
           ))}
           {!isPublicView && (
             <button
@@ -108,7 +108,7 @@ export function WorkDetailModal({
               className="work-detail-btn work-detail-btn-ghost"
               onClick={() => {
                 onClose();
-                onEdit(work);
+                onEdit?.(work);
               }}
             >
               Edit

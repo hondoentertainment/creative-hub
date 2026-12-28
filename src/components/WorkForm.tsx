@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import type { CreativeWork, WorkType, WorkLink } from "../types";
 import { WORK_TYPES } from "../types";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+import { isWebUrl } from "../utils/links";
 
 interface WorkFormProps {
   work?: CreativeWork | null;
@@ -9,15 +10,6 @@ interface WorkFormProps {
   onSubmit: (data: Omit<CreativeWork, "id" | "createdAt">) => void;
   onCancel: () => void;
   onCollectionChange?: (workId: string | null, collectionId: string, add: boolean) => void;
-}
-
-function isValidUrl(s: string): boolean {
-  try {
-    new URL(s.trim());
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function collectionIdsForWork(
@@ -62,14 +54,13 @@ export function WorkForm({
   const validate = (): boolean => {
     const next: Record<string, string> = {};
     if (!title.trim()) next.title = "Title is required";
-    if (!driveUrl.trim()) next.driveUrl = "Google Drive URL is required";
-    else if (
-      !driveUrl.includes("drive.google.com") &&
-      !driveUrl.includes("docs.google.com")
-    ) {
-      next.driveUrl = "Please enter a valid Google Drive or Docs URL";
+    if (driveUrl.trim() && !isWebUrl(driveUrl)) {
+      next.driveUrl = "Use a full link that starts with https://";
     }
-    if (thumbnailUrl.trim() && !isValidUrl(thumbnailUrl)) {
+    if (links.some((l) => l.url.trim() && !isWebUrl(l.url))) {
+      next.links = "Additional links must start with https://";
+    }
+    if (thumbnailUrl.trim() && !isWebUrl(thumbnailUrl)) {
       next.thumbnailUrl = "Please enter a valid URL";
     }
     setErrors(next);
@@ -81,7 +72,8 @@ export function WorkForm({
     if (!validate()) return;
     const validLinks = links
       .map((l) => ({ label: l.label.trim(), url: l.url.trim() }))
-      .filter((l) => l.label && l.url);
+      .filter((l) => l.url)
+      .map((l) => ({ ...l, label: l.label || l.url }));
     onSubmit({
       title: title.trim(),
       description: description.trim() || undefined,
@@ -222,13 +214,13 @@ export function WorkForm({
         </div>
 
         <div className="form-field">
-          <label htmlFor="work-drive-url">Google Drive URL *</label>
+          <label htmlFor="work-drive-url">Link</label>
           <input
             id="work-drive-url"
             type="url"
             value={driveUrl}
             onChange={(e) => setDriveUrl(e.target.value)}
-            placeholder="https://drive.google.com/file/d/..."
+            placeholder="https://… (Drive, YouTube, your site)"
             aria-invalid={!!errors.driveUrl}
             aria-describedby={errors.driveUrl ? "drive-error" : undefined}
           />
@@ -270,6 +262,7 @@ export function WorkForm({
           <button type="button" className="form-btn form-btn-ghost form-btn-add-link" onClick={addLink}>
             + Add link
           </button>
+          {errors.links && <span className="form-error" role="alert">{errors.links}</span>}
         </div>
 
         <div className="form-field">
@@ -300,7 +293,7 @@ export function WorkForm({
             } else {
               setErrors((prev) => ({
                 ...prev,
-                thumbnailUrl: isValidUrl(thumbnailUrl) ? "" : "Please enter a valid URL",
+                thumbnailUrl: isWebUrl(thumbnailUrl) ? "" : "Please enter a valid URL",
               }));
             }
           }}
