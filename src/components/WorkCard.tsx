@@ -1,4 +1,5 @@
 import type { CreativeWork, ViewMode, SortOption } from "../types";
+import { needsLink } from "../utils/links";
 
 interface WorkCardProps {
   work: CreativeWork;
@@ -8,8 +9,8 @@ interface WorkCardProps {
   collections?: { id: string; name: string; workIds: string[] }[];
   isPublicView?: boolean;
   onSelect: (work: CreativeWork) => void;
-  onEdit: (work: CreativeWork) => void;
-  onDelete: (work: CreativeWork) => void;
+  onEdit?: (work: CreativeWork) => void;
+  onDelete?: (work: CreativeWork) => void;
   onReorder?: (workIds: string[]) => void;
 }
 
@@ -37,9 +38,10 @@ export function WorkCard({
   onDelete,
   onReorder,
 }: WorkCardProps) {
+  const mainUrl = work.driveUrl || work.links?.[0]?.url;
   const handleOpenDrive = (e: React.MouseEvent) => {
     e.stopPropagation();
-    window.open(work.driveUrl, "_blank", "noopener,noreferrer");
+    window.open(mainUrl, "_blank", "noopener,noreferrer");
   };
 
   const handleCardClick = () => onSelect(work);
@@ -65,12 +67,12 @@ export function WorkCard({
 
   const handleDelete = (e: React.MouseEvent) => {
     e.stopPropagation();
-    onDelete(work);
+    onDelete?.(work);
   };
 
   const handleEdit = (e: React.MouseEvent) => {
     e.stopPropagation();
-    onEdit(work);
+    onEdit?.(work);
   };
 
   return (
@@ -78,25 +80,20 @@ export function WorkCard({
       className={`work-card work-card-${viewMode}`}
       data-type={work.type}
       onClick={handleCardClick}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          handleCardClick();
-        }
-      }}
-      aria-label={`View ${work.title}`}
     >
       {work.thumbnailUrl ? (
-        <div className="work-card-thumb" style={{ backgroundImage: `url(${work.thumbnailUrl})` }} />
+        <div className="work-card-thumb" style={{ backgroundImage: `url(${JSON.stringify(work.thumbnailUrl)})` }} />
       ) : (
         <div className="work-card-thumb work-card-thumb-placeholder">
           <span className="work-card-type-badge">{work.type}</span>
         </div>
       )}
       <div className="work-card-body">
-        <h2 className="work-card-title">{work.title}</h2>
+        <h2 className="work-card-title">
+          <button type="button" className="work-card-title-btn" onClick={(e) => { e.stopPropagation(); onSelect(work); }}>
+            {work.title}
+          </button>
+        </h2>
         <span className="work-card-meta">
           {formatRelativeDate(work.createdAt)} · {work.type}
           {work.featured && (
@@ -145,14 +142,17 @@ export function WorkCard({
               </button>
             </div>
           )}
-          <button
-            type="button"
-            className="work-card-btn work-card-btn-primary"
-            onClick={handleOpenDrive}
-            aria-label={`Open ${work.title}`}
-          >
-            Open
-          </button>
+          {mainUrl && (
+            <button
+              type="button"
+              className="work-card-btn work-card-btn-primary"
+              onClick={handleOpenDrive}
+              aria-label={`Open ${work.title}`}
+            >
+              Open
+            </button>
+          )}
+          {!isPublicView && needsLink(work) && <span className="work-card-missing">No link yet</span>}
           {!isPublicView && (
             <div className="work-card-btn-group">
               <button

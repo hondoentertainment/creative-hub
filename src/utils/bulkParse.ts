@@ -1,8 +1,8 @@
 import type { WorkType } from "../types";
 import { WORK_TYPES } from "../types";
+import { isWebUrl } from "./links";
 
 const VALID_TYPES = new Set(WORK_TYPES);
-const DRIVE_PATTERNS = /drive\.google\.com|docs\.google\.com/;
 
 function isValidType(s: string): s is WorkType {
   return VALID_TYPES.has(s as WorkType);
@@ -11,9 +11,7 @@ function isValidType(s: string): s is WorkType {
 function extractUrl(text: string): string | null {
   const trimmed = text.trim();
   if (!trimmed) return null;
-  if (DRIVE_PATTERNS.test(trimmed)) return trimmed;
-  if (trimmed.startsWith("http")) return trimmed;
-  return null;
+  return isWebUrl(trimmed) ? trimmed : null;
 }
 
 export interface ParsedRow {
@@ -43,7 +41,7 @@ export function parseBulkInput(input: string): ParseResult {
     .filter(Boolean);
 
   for (const line of lines) {
-    const parts = line.split(/[|,]|[\t]/).map((p) => p.trim()).filter(Boolean);
+    const parts = line.split(line.includes("|") ? "|" : line.includes("\t") ? "\t" : /,(?=\s|https?:|[A-Z])/).map((p) => p.trim()).filter(Boolean);
 
     if (parts.length === 1) {
       const url = extractUrl(parts[0]);
@@ -54,7 +52,7 @@ export function parseBulkInput(input: string): ParseResult {
           driveUrl: url,
         });
       } else {
-        invalid.push({ line, reason: "Single value must be a Google Drive/Docs URL" });
+        invalid.push({ line, reason: "A line on its own must be a link" });
       }
       continue;
     }
@@ -69,9 +67,9 @@ export function parseBulkInput(input: string): ParseResult {
           driveUrl: url,
         });
       } else if (extractUrl(title)) {
-        invalid.push({ line, reason: "Second value should be the Drive URL" });
+        invalid.push({ line, reason: "Put the title first, then the link" });
       } else {
-        invalid.push({ line, reason: "Could not find a valid Drive URL" });
+        invalid.push({ line, reason: "No link found. Links start with https://" });
       }
       continue;
     }
@@ -82,11 +80,11 @@ export function parseBulkInput(input: string): ParseResult {
       const b = parts[2];
       const urlA = extractUrl(a);
       const urlB = extractUrl(b);
-      const driveUrl = urlA ?? urlB ?? (parts.length > 3 ? extractUrl(parts[2]) : null);
+      const driveUrl = urlA ?? urlB;
       const typeStr = isValidType(a) ? a : isValidType(b) ? b : null;
 
       if (!driveUrl) {
-        invalid.push({ line, reason: "Could not find a valid Drive URL" });
+        invalid.push({ line, reason: "No link found. Links start with https://" });
         continue;
       }
 

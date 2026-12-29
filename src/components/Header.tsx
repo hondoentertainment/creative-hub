@@ -8,24 +8,24 @@ import {
 
 interface HeaderProps {
   worksCount?: number;
-  isPublicView?: boolean;
   onCollectionsClick?: () => void;
   onAddClick: () => void;
   onBulkAddClick: () => void;
   onExportClick: () => void;
   onImportClick: () => void;
   onLoadSeedClick?: () => void;
+  onShareClick: () => void;
 }
 
 export function Header({
   worksCount = 0,
-  isPublicView = false,
   onCollectionsClick,
   onAddClick,
   onBulkAddClick,
   onExportClick,
   onImportClick,
   onLoadSeedClick,
+  onShareClick,
 }: HeaderProps) {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(getSyncStatus());
 
@@ -33,24 +33,18 @@ export function Header({
     return subscribeSyncStatus(setSyncStatus);
   }, []);
 
-  const handleCopyShareLink = () => {
-    const url = new URL(window.location.href);
-    url.searchParams.set("public", "1");
-    navigator.clipboard.writeText(url.toString());
-  };
-
   return (
     <header className="header">
       <span className="header-kicker">Portfolio Command Center</span>
       <h1 className="header-title">Creative Hub</h1>
       <p className="header-subtitle">
-        {isPublicView ? "Creative works portfolio" : "Your creative works, linked to Google Drive"}
+        Your creative works and where to find them
         {worksCount > 0 && (
           <span className="header-count">
             · {worksCount} work{worksCount !== 1 ? "s" : ""}
           </span>
         )}
-        {!isPublicView && isFirebaseConfigured() && (
+        {isFirebaseConfigured() && (
           <span className="header-sync-status" aria-live="polite">
             {" · "}
             {syncStatus === "syncing" && "Syncing…"}
@@ -60,7 +54,6 @@ export function Header({
           </span>
         )}
       </p>
-      {!isPublicView && (
       <div className="header-actions">
         {onCollectionsClick && (
           <button
@@ -117,16 +110,12 @@ export function Header({
         <button
           type="button"
           className="header-btn header-btn-ghost"
-          onClick={handleCopyShareLink}
-          aria-label="Copy share link"
+          onClick={onShareClick}
+          aria-label="Share your portfolio"
         >
           Share
         </button>
       </div>
-      )}
-      {isPublicView && (
-        <p className="header-public-hint">Viewing in share mode — edit hidden</p>
-      )}
     </header>
   );
 }

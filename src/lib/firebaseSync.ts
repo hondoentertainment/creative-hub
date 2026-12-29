@@ -77,6 +77,23 @@ export async function syncWorksToFirebase(works: CreativeWork[]): Promise<void> 
   }
 }
 
+export async function deleteWorksFromFirebase(ids: string[]): Promise<void> {
+  if (!isFirebaseConfigured() || !ids.length) return;
+  try {
+    const { getFirebase } = await import("./firebase");
+    const { auth, db } = getFirebase();
+    const user = auth.currentUser;
+    if (!user) return;
+    const { doc, writeBatch } = await import("firebase/firestore");
+    const batch = writeBatch(db);
+    ids.forEach((id) => batch.delete(doc(db, "users", user.uid, "works", id)));
+    await batch.commit();
+  } catch (e) {
+    console.warn("Firebase delete failed:", e);
+    setSyncStatus("error");
+  }
+}
+
 export async function initFirebaseSync(
   localWorks: CreativeWork[],
   onRemoteFetch: (works: CreativeWork[]) => void

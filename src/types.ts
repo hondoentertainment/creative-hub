@@ -17,6 +17,7 @@ export interface CreativeWork {
   title: string;
   description?: string;
   type: WorkType;
+  /** Main link. Empty until one is added. */
   driveUrl: string;
   links?: WorkLink[];
   thumbnailUrl?: string;
@@ -34,6 +35,7 @@ export interface Collection {
 
 export type SortOption = "newest" | "oldest" | "title-az" | "title-za" | "custom";
 export type ViewMode = "grid" | "list";
+export type WorkFilter = WorkType | "All" | "Featured" | "Needs link" | `tag:${string}` | `collection:${string}`;
 
 export const WORK_TYPES: WorkType[] = [
   "Writing",

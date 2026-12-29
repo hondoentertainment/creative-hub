@@ -1,27 +1,15 @@
 import type { CreativeWork } from "./types";
+import { readJson, writeJson } from "./store/storage";
+import { readWorks } from "./utils/portfolio";
 
 const STORAGE_KEY = "creative-hub-works";
 
 function loadWorks(): CreativeWork[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as CreativeWork[];
-    const needsOrder = parsed.some((w) => w.order == null);
-    if (needsOrder) {
-      parsed.forEach((w, i) => {
-        if (w.order == null) w.order = i;
-      });
-      saveWorks(parsed);
-    }
-    return parsed;
-  } catch {
-    return [];
-  }
+  return readWorks(readJson(STORAGE_KEY)).map((w, i) => (w.order == null ? { ...w, order: i } : w));
 }
 
 function saveWorks(works: CreativeWork[]): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(works));
+  writeJson(STORAGE_KEY, works);
 }
 
 export function getAllWorks(): CreativeWork[] {
@@ -86,16 +74,15 @@ export function addManyWorks(
   return newWorks;
 }
 
+/** The ids may be a filtered part of the list. Those works trade places; the rest stay put. */
 export function reorderWorks(workIds: string[]): void {
   const works = loadWorks();
+  const moving = new Set(workIds);
   const byId = new Map(works.map((w) => [w.id, w]));
-  const reordered = workIds
-    .map((id) => byId.get(id))
-    .filter((w): w is CreativeWork => w != null);
-  reordered.forEach((w, i) => {
-    w.order = i;
-  });
-  saveWorks(works);
+  const next = workIds.flatMap((id) => byId.get(id) ?? []);
+  works.sort((a, b) => a.order! - b.order! || a.createdAt.localeCompare(b.createdAt));
+  const ordered = works.map((w) => (moving.has(w.id) ? next.shift()! : w));
+  saveWorks(ordered.map((w, i) => ({ ...w, order: i })));
 }
 
 export function replaceAllWorks(works: CreativeWork[]): void {

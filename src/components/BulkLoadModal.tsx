@@ -9,9 +9,9 @@ interface BulkLoadModalProps {
 }
 
 const FORMAT_HINT = `One entry per line. Formats:
-• Title | Drive URL
-• Title | Type | Drive URL
-• Or paste a list of Drive URLs (one per line)`;
+• Title | Link
+• Title | Type | Link
+• Or paste a list of links (one per line)`;
 
 export function BulkLoadModal({ onImport, onCancel }: BulkLoadModalProps) {
   const [input, setInput] = useState("");

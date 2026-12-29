@@ -47,5 +47,10 @@ export function useCollections() {
     return false;
   }, [refresh]);
 
-  return { collections, add, update, remove, addWork, removeWork, refresh };
+  const replaceAll = useCallback((next: Collection[]) => {
+    collectionStore.replaceAllCollections(next);
+    setCollections(next);
+  }, []);
+
+  return { collections, replaceAll, add, update, remove, addWork, removeWork, refresh };
 }

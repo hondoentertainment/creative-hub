@@ -1,19 +1,19 @@
 import type { Collection } from "../types";
+import { readCollections } from "../utils/portfolio";
+import { readJson, writeJson } from "./storage";
 
 const STORAGE_KEY = "creative-hub-collections";
 
 function load(): Collection[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw);
-  } catch {
-    return [];
-  }
+  return readCollections(readJson(STORAGE_KEY));
 }
 
 function save(collections: Collection[]): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(collections));
+  writeJson(STORAGE_KEY, collections);
+}
+
+export function replaceAllCollections(collections: Collection[]): void {
+  save(collections);
 }
 
 export function getAllCollections(): Collection[] {

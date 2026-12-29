@@ -1,16 +1,18 @@
 import { useEffect } from "react";
-import type { CreativeWork } from "../types";
+import type { Portfolio } from "../utils/portfolio";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 
 interface ImportModalProps {
-  works: CreativeWork[];
-  onMerge: (works: CreativeWork[]) => void;
-  onReplace: (works: CreativeWork[]) => void;
+  portfolio: Portfolio;
+  currentCount: number;
+  onMerge: (portfolio: Portfolio) => void;
+  onReplace: (portfolio: Portfolio) => void;
   onCancel: () => void;
 }
 
 export function ImportModal({
-  works,
+  portfolio,
+  currentCount,
   onMerge,
   onReplace,
   onCancel,
@@ -29,14 +31,7 @@ export function ImportModal({
 
   const contentRef = useFocusTrap<HTMLDivElement>(true);
 
-  const handleMerge = () => {
-    const withNewIds = works.map((w) => ({
-      ...w,
-      id: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-    }));
-    onMerge(withNewIds);
-  };
+  const { works, collections } = portfolio;
 
   return (
     <div
@@ -55,22 +50,22 @@ export function ImportModal({
           Import Backup
         </h2>
         <p className="import-summary">
-          Found {works.length} work{works.length !== 1 ? "s" : ""} in file.
+          Found {works.length} work{works.length !== 1 ? "s" : ""} {collections.length > 0 && ` and ${collections.length} collection${collections.length !== 1 ? "s" : ""}`} in the file.
         </p>
         <div className="form-actions form-actions-stack">
           <button
             type="button"
             className="form-btn form-btn-submit"
-            onClick={() => onReplace(works)}
+            onClick={() => onReplace(portfolio)}
           >
-            Replace all
+            {currentCount > 0 ? `Replace all ${currentCount} works here` : "Import"}
           </button>
           <button
             type="button"
             className="form-btn form-btn-secondary"
-            onClick={handleMerge}
+            onClick={() => onMerge(portfolio)}
           >
-            Merge (add to existing)
+            Add to what’s here
           </button>
           <button type="button" className="form-btn form-btn-cancel" onClick={onCancel}>
             Cancel

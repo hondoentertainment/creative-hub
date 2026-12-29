@@ -1,3 +1,6 @@
+import { readAbout } from "../utils/portfolio";
+import { readJson, writeJson } from "./storage";
+
 export interface AboutData {
   name?: string;
   bio?: string;
@@ -9,15 +12,9 @@ export interface AboutData {
 const STORAGE_KEY = "creative-hub-about";
 
 export function getAbout(): AboutData {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    return JSON.parse(raw);
-  } catch {
-    return {};
-  }
+  return readAbout(readJson(STORAGE_KEY));
 }
 
 export function saveAbout(data: AboutData): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  writeJson(STORAGE_KEY, data);
 }

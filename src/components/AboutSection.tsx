@@ -2,12 +2,10 @@ import { useState } from "react";
 import type { AboutData } from "../store/aboutStore";
 import { getAbout, saveAbout } from "../store/aboutStore";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+import { readAbout } from "../utils/portfolio";
+import { AboutDisplay } from "./AboutDisplay";
 
-interface AboutSectionProps {
-  isPublicView: boolean;
-}
-
-export function AboutSection({ isPublicView }: AboutSectionProps) {
+export function AboutSection() {
   const [about, setAbout] = useState<AboutData>(() => getAbout());
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState<AboutData>({});
@@ -18,8 +16,9 @@ export function AboutSection({ isPublicView }: AboutSectionProps) {
   };
 
   const handleSave = () => {
-    saveAbout(draft);
-    setAbout(draft);
+    const next = readAbout(draft);
+    saveAbout(next);
+    setAbout(next);
     setIsEditing(false);
   };
 
@@ -33,7 +32,6 @@ export function AboutSection({ isPublicView }: AboutSectionProps) {
   const hasContent = about.name || about.bio || about.photoUrl || (about.links?.length ?? 0) > 0;
 
   if (!hasContent && !isEditing) {
-    if (isPublicView) return null;
     return (
       <section className="about-section about-section-empty">
         <button
@@ -158,45 +156,16 @@ export function AboutSection({ isPublicView }: AboutSectionProps) {
           </div>
         </div>
       ) : (
-        <div className="about-display">
-          {about.photoUrl && (
-            <img
-              src={about.photoUrl}
-              alt=""
-              className="about-photo"
-              width={80}
-              height={80}
-            />
-          )}
-          <div className="about-text">
-            {about.name && <h2 className="about-name">{about.name}</h2>}
-            {about.bio && <p className="about-bio">{about.bio}</p>}
-            {about.email && (
-              <a href={`mailto:${about.email}`} className="about-email">
-                {about.email}
-              </a>
-            )}
-            {about.links && about.links.length > 0 && (
-              <div className="about-links">
-                {about.links.map((l, i) => (
-                  <a key={i} href={l.url} target="_blank" rel="noopener noreferrer" className="about-link">
-                    {l.label || l.url}
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-          {!isPublicView && (
-            <button
-              type="button"
-              className="about-edit-btn"
-              onClick={startEditing}
-              aria-label="Edit profile"
-            >
-              Edit profile
-            </button>
-          )}
-        </div>
+        <AboutDisplay about={about}>
+          <button
+            type="button"
+            className="about-edit-btn"
+            onClick={startEditing}
+            aria-label="Edit profile"
+          >
+            Edit profile
+          </button>
+        </AboutDisplay>
       )}
     </section>
   );
