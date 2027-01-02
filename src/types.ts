@@ -17,6 +17,8 @@ export interface CreativeWork {
   title: string;
   description?: string;
   type: WorkType;
+  /** The work itself, line breaks kept, for writing that is read here. */
+  text?: string;
   /** Main link. Empty until one is added. */
   driveUrl: string;
   links?: WorkLink[];

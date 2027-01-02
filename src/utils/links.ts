@@ -21,7 +21,7 @@ export function cleanUrl(value: unknown): string {
 }
 
 export function needsLink(work: CreativeWork): boolean {
-  return !work.driveUrl && !work.links?.length;
+  return !work.text && !work.driveUrl && !work.links?.length;
 }
 
 export function linkLabel(url: string): string {

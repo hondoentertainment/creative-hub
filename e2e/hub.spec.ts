@@ -65,3 +65,40 @@ test("fits a phone", async ({ page }) => {
   await add(page, "A long title that needs to wrap on a small screen");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("a poem is written, read, shared and downloaded as a website", async ({ page, browser }, info) => {
+  const poem = "First line\n    indented line\n\nlast line";
+  await page.getByRole("button", { name: "Add new creative work" }).click();
+  await page.getByLabel("Load a text file").setInputFiles({ name: "Low Tide.txt", mimeType: "text/plain", buffer: Buffer.from(poem) });
+  await expect(page.getByLabel("Title *")).toHaveValue("Low Tide");
+  await expect(page.getByText("6 words")).toBeVisible();
+  await page.getByRole("button", { name: "Add Work", exact: true }).click();
+  await expect(page.getByText("No link yet")).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Read Low Tide" }).click();
+  const text = page.locator(".work-detail-text");
+  expect(await text.evaluate((el) => (el as HTMLElement).innerText)).toBe(poem);
+  const before = await text.evaluate((el) => getComputedStyle(el).fontSize);
+  await page.getByRole("button", { name: "Larger text" }).click();
+  expect(await text.evaluate((el) => getComputedStyle(el).fontSize)).not.toBe(before);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Share your portfolio" }).click();
+  await expect(page.getByLabel("Put the full texts in the link")).toBeChecked();
+  const field = page.getByLabel("Link", { exact: true });
+  await expect(field).toHaveValue(/#portfolio=/);
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(await field.inputValue());
+  await visitor.getByRole("button", { name: "Read Low Tide" }).click();
+  await expect(visitor.locator(".work-detail-text")).toContainText("indented line");
+
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download website" }).click()]);
+  const file = info.outputPath("index.html");
+  await download.saveAs(file);
+  await visitor.goto(`file://${file}`);
+  await visitor.getByRole("link", { name: "Low Tide" }).click();
+  await expect(visitor.getByRole("heading", { name: "Low Tide", level: 1 })).toBeVisible();
+  await expect(visitor.locator("#home")).toBeHidden();
+  await visitor.getByRole("link", { name: "All works" }).first().click();
+  await expect(visitor.locator("#home")).toBeVisible();
+});

@@ -1,3 +1,4 @@
+import { downloadFile } from "./download";
 import type { Portfolio } from "./portfolio";
 import { readPortfolio } from "./portfolio";
 
@@ -8,12 +9,7 @@ export function buildExport(portfolio: Portfolio): string {
 }
 
 export function exportToJson(portfolio: Portfolio): void {
-  const url = URL.createObjectURL(new Blob([buildExport(portfolio)], { type: "application/json" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = EXPORT_FILENAME;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  downloadFile(EXPORT_FILENAME, "application/json", buildExport(portfolio));
 }
 
 export function parseImportFile(raw: string): Portfolio | { error: string } {
