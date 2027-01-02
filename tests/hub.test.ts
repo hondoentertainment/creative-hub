@@ -7,6 +7,8 @@ import { parseBulkInput } from "../src/utils/bulkParse";
 import { buildExport, parseImportFile } from "../src/utils/exportImport";
 import { cleanUrl, linkLabel, needsLink } from "../src/utils/links";
 import type { Portfolio } from "../src/utils/portfolio";
+import { cleanText, readingTime } from "../src/utils/reading";
+import { buildSite } from "../src/utils/site";
 import { decodeShareHash, encodeShareHash, mergePortfolios } from "../src/utils/portfolio";
 
 const work = (id: string, extra: Partial<CreativeWork> = {}): CreativeWork => ({
@@ -114,4 +116,40 @@ it("bulk add takes pipes, tabs, commas and any web link", () => {
     ["Untitled", "Other", "https://drive.google.com/file/d/1"],
   ]);
   expect(invalid).toHaveLength(1);
+});
+
+describe("full texts", () => {
+  const poem = "  One\n\n    two <b>&\n";
+  it("keep their line breaks and indents through a link and a backup", async () => {
+    const mine = portfolio([work("a", { text: poem, driveUrl: "" })]);
+    const read = await decodeShareHash(await encodeShareHash(mine));
+    expect(read?.works[0].text).toBe("  One\n\n    two <b>&");
+    expect((parseImportFile(buildExport(mine)) as Portfolio).works[0].text).toBe(read?.works[0].text);
+    expect(needsLink(mine.works[0])).toBe(false);
+    expect(cleanText(" \r\n\r\n  a\r\nb ")).toBe("  a\nb");
+    expect(cleanText("  \n ")).toBeUndefined();
+    expect(readingTime("word ".repeat(690))).toBe("3 min read");
+  });
+  it("fill in a work that was listed without one, and never replace one", () => {
+    const merged = mergePortfolios(portfolio([work("a"), work("b", { text: "mine" })]), portfolio([work("a", { text: "new" }), work("b", { text: "theirs" })]));
+    expect(merged.works.map((w) => w.text)).toEqual(["new", "mine"]);
+    expect(merged.added).toBe(0);
+  });
+});
+
+describe("website", () => {
+  it("lists each work once and lets nothing in the portfolio become code", () => {
+    const html = buildSite(portfolio(
+      [
+        work("a", { title: "<script>alert(1)</script>", featured: true, text: "</div><img src=x onerror=alert(1)>", order: 1 }),
+        work("b", { title: "Plain", driveUrl: "javascript:alert(1)", links: [{ label: "x", url: 'https://e.com/"onclick="x' }], order: 0 }),
+      ],
+      { collections: [{ id: "c", name: "Plays & more", workIds: ["a", "b"] }], about: { name: "Sam", email: 's"x@example.com' } },
+    ));
+    expect(html).not.toMatch(/<script|<img|javascript:|"onclick/);
+    expect(html.match(/<li>/g)).toHaveLength(2);
+    expect(html).toContain("<h2>Plays &amp; more</h2>");
+    expect(html).toContain('<a href="#work-2">&lt;script&gt;');
+    expect(html).not.toContain("More works");
+  });
 });

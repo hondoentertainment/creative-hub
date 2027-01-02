@@ -3,6 +3,7 @@ import type { CreativeWork, WorkType, WorkLink } from "../types";
 import { WORK_TYPES } from "../types";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { isWebUrl } from "../utils/links";
+import { MAX_TEXT, cleanText, countWords } from "../utils/reading";
 
 interface WorkFormProps {
   work?: CreativeWork | null;
@@ -29,6 +30,7 @@ export function WorkForm({
 }: WorkFormProps) {
   const [title, setTitle] = useState(work?.title ?? "");
   const [description, setDescription] = useState(work?.description ?? "");
+  const [text, setText] = useState(work?.text ?? "");
   const [type, setType] = useState<WorkType>(work?.type ?? "Other");
   const [driveUrl, setDriveUrl] = useState(work?.driveUrl ?? "");
   const [links, setLinks] = useState<WorkLink[]>(work?.links ?? []);
@@ -60,6 +62,9 @@ export function WorkForm({
     if (links.some((l) => l.url.trim() && !isWebUrl(l.url))) {
       next.links = "Additional links must start with https://";
     }
+    if (text.length > MAX_TEXT) {
+      next.text = `Too long by ${(text.length - MAX_TEXT).toLocaleString()} characters. Link to the full work, or split it in parts.`;
+    }
     if (thumbnailUrl.trim() && !isWebUrl(thumbnailUrl)) {
       next.thumbnailUrl = "Please enter a valid URL";
     }
@@ -78,12 +83,27 @@ export function WorkForm({
       title: title.trim(),
       description: description.trim() || undefined,
       type,
+      text: cleanText(text),
       driveUrl: driveUrl.trim(),
       links: validLinks.length > 0 ? validLinks : undefined,
       thumbnailUrl: thumbnailUrl.trim() || undefined,
       featured,
       tags: tags.length > 0 ? tags : undefined,
     });
+  };
+
+  const loadText = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const content = await file.text();
+    if (content.includes("\0")) {
+      setErrors((prev) => ({ ...prev, text: "That isn’t a plain text file. Copy the words from your document and paste them here." }));
+      return;
+    }
+    setText(content);
+    setErrors((prev) => ({ ...prev, text: "" }));
+    if (!title.trim()) setTitle(file.name.replace(/\.[^.]+$/, ""));
   };
 
   const addTag = () => {
@@ -274,6 +294,27 @@ export function WorkForm({
             placeholder="Brief description of the work..."
             rows={3}
           />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="work-text">Full text</label>
+          <textarea
+            id="work-text"
+            className="form-text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Paste the poem, story or script to read it here. Line breaks and indents are kept."
+            rows={8}
+            aria-invalid={!!errors.text}
+            aria-describedby="text-note"
+          />
+          <span id="text-note" className={errors.text ? "form-error" : "form-hint"} role={errors.text ? "alert" : undefined}>
+            {errors.text || (text.trim() ? `${countWords(text).toLocaleString()} words` : "Optional")}
+          </span>
+          <label className="form-btn form-btn-ghost form-file">
+            Load a text file
+            <input type="file" accept=".txt,.md,.fountain,text/plain,text/markdown" onChange={loadText} />
+          </label>
         </div>
 
         <div className="form-field">

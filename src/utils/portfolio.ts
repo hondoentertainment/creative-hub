@@ -1,6 +1,7 @@
 import type { Collection, CreativeWork, WorkLink } from "../types";
 import type { AboutData } from "../store/aboutStore";
 import { WORK_TYPES } from "../types";
+import { cleanText } from "./reading";
 import { cleanUrl, isWebUrl } from "./links";
 
 export interface Portfolio {
@@ -37,6 +38,7 @@ function readWork(value: unknown): CreativeWork | null {
     title,
     description: text(value.description),
     type: WORK_TYPES.find((t) => t === value.type) ?? "Other",
+    text: cleanText(value.text),
     driveUrl: cleanUrl(value.driveUrl),
     links: links.length ? links : undefined,
     thumbnailUrl: isWebUrl(value.thumbnailUrl) ? value.thumbnailUrl.trim() : undefined,
@@ -107,6 +109,9 @@ export function mergePortfolios(current: Portfolio, incoming: Portfolio): Portfo
   for (const work of incoming.works) {
     const match = titles.get(work.id) === work.title ? work.id : known.get(workKey(work));
     if (match) {
+      // A backup can carry the text of a work that is listed here without it.
+      const at = works.findIndex((w) => w.id === match);
+      if (work.text && !works[at].text) works[at] = { ...works[at], text: work.text };
       newId.set(work.id, match);
       continue;
     }

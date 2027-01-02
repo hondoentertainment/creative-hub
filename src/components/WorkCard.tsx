@@ -142,10 +142,20 @@ export function WorkCard({
               </button>
             </div>
           )}
-          {mainUrl && (
+          {work.text && (
             <button
               type="button"
               className="work-card-btn work-card-btn-primary"
+              onClick={(e) => { e.stopPropagation(); onSelect(work); }}
+              aria-label={`Read ${work.title}`}
+            >
+              Read
+            </button>
+          )}
+          {mainUrl && (
+            <button
+              type="button"
+              className={`work-card-btn ${work.text ? "work-card-btn-ghost" : "work-card-btn-primary"}`}
               onClick={handleOpenDrive}
               aria-label={`Open ${work.title}`}
             >
